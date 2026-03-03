@@ -4,6 +4,7 @@ import (
 	"bcp-flow/internal/domain"
 	"bcp-flow/internal/infra"
 	"bcp-flow/internal/usecase"
+	"log"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/spinner"
@@ -78,6 +79,17 @@ func (m *ExecModel) Init() tea.Cmd {
 	// 1. 빌더를 통해 커맨드 인자 구성
 	args := m.builder.BuildQueryoutCmd(m.config, m.params)
 
+	// 로깅용으로 비밀번호 마스킹 처리
+	logArgs := make([]string, len(args))
+	copy(logArgs, args)
+	for i := 0; i < len(logArgs); i++ {
+		if logArgs[i] == "-P" && i+1 < len(logArgs) {
+			logArgs[i+1] = "********"
+			break
+		}
+	}
+	log.Printf("BCP 명령어 조합 결과: %v\n", logArgs)
+
 	// 2. 비동기 실행 및 채널 확보
 	m.logCh, m.resCh = m.runner.RunCommand(args)
 
@@ -93,6 +105,7 @@ func (m *ExecModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case streamingLogMsg:
 		m.logs = append(m.logs, string(msg))
+		log.Printf("[BCP Log]: %s\n", string(msg))
 		// 로그 보관 개수 제한 (성능 고려)
 		if len(m.logs) > 20 {
 			m.logs = m.logs[1:]

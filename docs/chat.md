@@ -234,3 +234,125 @@
 
 - 프로젝트 루트 디렉토리에 `.gitignore` 파일을 새롭게 생성했습니다.
 - 형상관리(Git) 대상에서 제외할 Go 빌드 바이너리(`.exe`, `bcpflow` 등), 로컬 환경DB 접속 정보인 `config.json`, 그리고 IDE 자동 생성 폴더 목록을 추가하여 소스코드만이 깔끔하게 리포지토리에 커밋될 수 있도록 구성했습니다.
+
+---
+
+## [2026-03-03T11:21:36+09:00] User Request
+
+`프로그램 실행 이력을 파일 로그로 남길 수 있게 기능을 추가해줘.`
+
+## Assistant Response (Solution/Plan)
+
+- 앱 전역 표준 로그(`log` 패키지)를 활용하여 프로그램 실행 흐름을 텍스트 파일(`bcp-flow.log`)로 남길 수 있도록 기능을 구현했습니다.
+- `cmd/bcp-flow/main.go` 에 로그 파일을 생성하거나 덧붙이도록(`os.O_APPEND`) 설정하고, 출력 목적지를 `log.SetOutput` 명령으로 지정했습니다.
+- TUI 뷰 컨트롤러인 `internal/adapter/tui/app_model.go`와 `exec_view.go`에 앱 실행 시작, 매개변수 저장, `bcp` 커맨드 조합, 추출 스트리밍 기록 및종료/성공 여부를 `log.Printf`로 남기도록 세밀하게 로깅 지점을 추가했습니다.
+- 이전 요구사항(PRD)의 실행 이력 비저장 조건을 업데이트(`prd.md`)하고, 작업 목록(`tasks.md`)을 갱신하였으며, 컴파일 및 빌드가 완벽히 동작함을 확인(`go build`/`go test`) 완료했습니다.
+
+---
+
+## [2026-03-03T12:11:12+09:00] User Request
+
+`bcp 명령어 실행시 **-t"\t"** 이와 같이 실행되도록 변경해줘.`
+
+## Assistant Response (Solution/Plan)
+
+- `internal/usecase/bcp_builder.go`에서 `bcp` 커맨드라인 빌드에 사용되는 `-t` 옵션 포맷을 요구사항에 맞게 쌍따옴표가 감싸진 형태(`-t"\t"`)가 되도록 이스케이프 구조 문자로 교체했습니다.
+- 이에 맞추어 단위 테스트 코드(`internal/usecase/bcp_builder_test.go`)에 명시된 기대값 배열 안의 문자열 또한 쌍따옴표 포맷으로 갱신했습니다.
+- 앱 전체에 대한 유닛 테스트(`go test ./...`)를 통과하고 안정적으로 빌드됨을 검증했습니다.
+
+---
+
+## [2026-03-03T12:21:20+09:00] User Request
+
+`@[internal/adapter/tui/param_input.go]@[internal/usecase/bcp_builder.go]파일명을 **[시작일]~[종료일] 건별데이터([서비스]).txt** 로 변경하고 bcp 실행시 OutputPath 를 " (쌍따옴표)로 감싸줘.`
+
+## Assistant Response (Solution/Plan)
+
+- `internal/adapter/tui/param_input.go`에서 추출 파일명의 템플릿 포맷을 요구사항에 맞게 `%s~%s 건별데이터(%s).txt` 형태로 수정했습니다.
+- `internal/usecase/bcp_builder.go`에서 `bcp`에 인자로 들어가는 `OutputPath`의 앞뒤를 `fmt.Sprintf`를 통해 강제로 쌍따옴표(`"`)로 감싸도록 조치하여, 경로 내 공백이 OS 셸 파싱에서 깨지지 않도록 방어 로직을 추가했습니다.
+- 파일명 수정 및 이스케이프가 반영된 기능이 기대 대로 동작하도록 `internal/usecase/bcp_builder_test.go` 파일의 테스트용 기대 결괏값을 함께 동기화하여 전체 단위 테스트(`go test ./...`)를 이상 없이 통과하도록 검증했습니다.
+
+---
+
+## [2026-03-03T12:31:10+09:00] User Request
+
+`파일 로깅시 비밀번호는 마스킹 처리해줘.`
+
+## Assistant Response (Solution/Plan)
+
+- `internal/adapter/tui/exec_view.go` 파일에서 `bcp` 실행 인자(Arguments)를 파일에 로깅하기 직전에 임시 배열(`logArgs`)을 복제(copy)하여, `-P` 파라미터 직다음에 오는 비밀번호 텍스트 값을 `********` 문자로 마스킹(치환)하는 로직을 추가했습니다.
+- 이를 통해 실제 `bcp.exe` 구동 시에는 원본 비밀번호가 정상적으로 주입되지만, 시스템 로그(`bcp-flow.log`)에 기록되는 `[BCP 명령어 조합 결과]` 배열 덤프에는 크리덴셜 노출이 방지되도록 안전하게 조치했습니다.
+- 변경된 보안 요구를 만족함을 확인 후 이를 `tasks.md`와 `chat.md` 문서 이력에 동기화하였습니다.
+
+---
+
+## [2026-03-03T14:04:31+09:00] User Request
+
+`bcpflow.exe 를 배포 환경에서 실행하니 아래 에러 로그가 찍혔어, 우선 프로그램은 수정하지 말고 원인과 해결방법만 알려줘. CMD를 관리자 권한으로 실행해도 동일한 에러가 발생해. --- SQLState = S10000, NativeError = 0 Error = [Microsoft][ODBC Driver 17 for SQL Server]BCP 호스트 데이터-파일을 열 수 없습니다.`
+
+## Assistant Response (Solution/Plan)
+
+- 발생하신 오류(BCP 호스트 데이터-파일을 열 수 없습니다, Unable to open BCP host data-file)의 가능한 원인(이중 쌍따옴표 이스케이프, 경로 권한 및 디렉토리 미존재, 한글 인코딩 깨짐)을 다각도로 분석한 답변을 생성했습니다.
+- 프로그램 수정 없이 현상을 타개하고 원인을 좁힐 수 있는 인프라적 조치 방안(하드코딩 테스트, bcp.exe 직접 실행 등)을 가이드해 드렸습니다.
+
+---
+
+## [2026-03-03T14:15:18+09:00] User Request
+
+`원인 1, 2는 아닌것 같아. 로그파일을 UTF-8로 열면 bcp 로그가 깨져있고 ANSI로 열면 반대로 bcpflow 로그가 깨져있어. chcp 65001을 입력하고 bcpflow 를 실행했을때 bcp 오류가 발생하는데 문자가 깨져보여서 읽을수가 없어.`
+
+## Assistant Response (Solution/Plan)
+
+- 윈도우 OS의 `bcp.exe`가 기본적으로 ANSI(CP949)로 텍스트를 출력해서 생기는 인코딩 충돌을 확인했습니다.
+- 외부 패키지 `golang.org/x/text/encoding/korean` 을 프로젝트에 추가하여, `internal/infra/runner_impl.go` 실행 파이프라인(스트림 리더)에서 `stdout/stderr` 데이터를 받아들일 때 CP949를 Go의 네이티브 포맷인 UTF-8로 디코딩 변환하는 스트리밍 로직을 이식했습니다.
+- 앞서 `os/exec` 명령 호출 과정에서 발생한 이중 쌍따옴표 문제를 피하기 위해, 수동으로 덧씌웠던 `OutputPath`의 `"` 쌍따옴표를 원복(원상복구)하였습니다.
+- 변경된 패키지 의존성을 `go mod tidy`로 정리하고, TDD 테스트와 동작 정합성을 점검하여 문서(`tasks.md`, `chat.md`)를 최종 동기화했습니다.
+
+---
+
+## [2026-03-03T14:28:53+09:00] User Request
+
+`@[internal/usecase/bcp_builder.go]EXEC 구문 문자열 생성시 쌍따옴표 처리는 문제가 없는지 확인해줘.`
+
+## Assistant Response (Solution/Plan)
+
+- `os/exec` 명령 호출 구조상 윈도우 환경에서는 공백을 띤 인수 전체에 대해 자동 이스케이프가 진행되므로, `bcp_builder.go`에서 `EXEC` 쿼리문인 첫 번째 인자에 수동 래핑했던 이중 쌍따옴표(`"EXEC ..."`)가 `bcp` 실행 시 문제를 유발할 수 있습니다.
+- 이를 예방하기 위해 `fmt.Sprintf` 내에서 사용되던 쌍따옴표 리터럴을 걷어내어 순수한 형식(`EXEC DB.dbo.SP Param`)이 배열 첫 요소로 전달되도록 로직 일치를 마쳤습니다.
+- 관련 코드를 깨뜨리지 않도록 TDD 기대값(`bcp_builder_test.go`)의 조건들도 평문을 기대하도록 갱신하고, `go test ./...`를 통해 전체 빌드가 클린하게 통과함을 완벽히 확인했습니다.
+
+---
+
+## [2026-03-03T14:49:26+09:00] User Request
+
+`@[internal/usecase/bcp_builder.go]bcp 옵션 중 -t"\t" 구문에 쌍따옴표 처리는 문제가 없는지 확인해줘.`
+
+## Assistant Response (Solution/Plan)
+
+- 마찬가지로 OS 셸(특히 윈도우 기반 `os/exec` 패키지의 파싱 특수성)에서는 인자 내부의 쌍따옴표가 이중으로 감싸져 명령어 해석에 오류를 일으킬 수 있습니다.
+- `bcp_builder.go`에서 최근에 적용했던 `` `-t"\t"` `` 리터럴을 원래의 안전한 `"-t\\t"` (또는 Go 문자열 포맷 기준 `"-t\t"`) 형태로 재차 복원(원상 원복) 처리하였습니다.
+- `bcp_builder_test.go` 내부의 `reflect.DeepEqual` 비교용 기대값(Expected Array) 역시 `"-t\\t"` 구조로 변경하여, 빌더 로직이 생성하는 값과 1대1 치환되도록 정합성을 맞추고 `go test ./...` 성공을 검증했습니다.
+
+---
+
+## [2026-03-03T14:56:42+09:00] User Request
+
+`bcpflow 를 반복 실행해야 하는 경우도 있어. 지금은 한 번 파일을 다운로드 받으면 프로그램이 종료되어 다시 bcpflow.exe 프로그램을 다시 실행해야 하는데, 사용자에게 더 실행할건지 프로그램을 종료할건지 선택할 수 있게 프로그램을 개선해줘.`
+
+## Assistant Response (Solution/Plan)
+
+- 애플리케이션의 최종 단계인 `StateResult` 뷰 구성 함수(`View`)에, 사용자 행동 가이드(`Enter: 새로운 추출 시작 • Esc: 프로그램 종료`) 렌더링 메시지를 새로 추가했습니다.
+- 입력 이벤트 핸들러인 `updateResult` 함수에서 방어(`return tea.Quit`)만 하던 로직을 확장하여 `Enter` 키 입력 시 `NewParamModel()`을 다시 생성하고 앱의 상태 포인터를 `StateInputParams`로 되돌리도록 전이(Transition) 구조를 개선했습니다. 변경 없는 DB 설정 단계(`StateConfigMenu`)는 건너뛰고 파라미터 덧씌우기가 바로 가능하므로 사용성이 향상되었습니다.
+- 로그(`bcp-flow.log`) 상에도 재시작 및 폼 복귀(`반복 실행 선택`) 이력을 남길 수 있도록 조치한 뒤, 전체 동작의 오류 없음을 빌드하여 검증했습니다.
+
+---
+
+## [2026-03-03T15:10:43+09:00] User Request
+
+`파일 다운로드시 DB 비밀번호를 매번 입력해야 하는데 한 번 입력하면 프로그램이 종료될때까지 재사용할 수 있게 개선해줘.`
+
+## Assistant Response (Solution/Plan)
+
+- `internal/adapter/tui/param_input.go`에 있는 `NewParamModel` 생성자 함수의 시그니처를 변경하여, 문자열 형태의 `initPassword` 인자를 받아오도록 개선했습니다.
+- 입력받은 `initPassword`가 존재할 시, TUI 상의 `passwordInput` 객체에 초기 기본값(`SetValue`)으로 바인딩되도록 하여, 사용자가 아무 것도 입력하지 않고 Enter만 치더라도 이전의 비밀번호를 온전히 승계하도록 구현했습니다.
+- 이를 제어하는 최상단 상위 모델인 `app_model.go` 에서는, 메모리에 저장된 전역 상태인 `m.params.Password` 필드 값을 사용하여 `updateConfigMenu`가 파라미터 뷰를 최초 그릴 때와 `updateResult`에서 반복 실행에 의해 다시 그릴 때 지속적으로 주입(Dependency Injection) 해 주도록 수정 조치했습니다.
+- 추가 완료된 세부 사항을 `tasks.md` 와 본 `chat.md` 문서 이력 가장 뒷단에 반영했습니다.

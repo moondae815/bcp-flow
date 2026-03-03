@@ -4,6 +4,7 @@ import (
 	"bcp-flow/internal/domain"
 	"bcp-flow/internal/infra"
 	"bcp-flow/internal/usecase"
+	"log"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -124,12 +125,13 @@ func (m *AppModel) View() string {
 		}
 	case StateResult:
 		if m.err != nil {
-			b.WriteString("오류 발생: " + m.err.Error() + "\n아무 키나 누르면 종료합니다.")
+			b.WriteString("오류 발생: " + m.err.Error() + "\n\n")
 		} else if m.success {
-			b.WriteString("명령 수행이 성공적으로 완료되었습니다!\n아무 키나 누르면 종료합니다.")
+			b.WriteString("명령 수행이 성공적으로 완료되었습니다!\n\n")
 		} else {
-			b.WriteString("명령 실패!\n아무 키나 누르면 종료합니다.")
+			b.WriteString("명령 실패!\n\n")
 		}
+		b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color("#A3A3A3")).Render("Enter: 새로운 추출 시작 • Esc: 프로그램 종료"))
 	}
 	return b.String()
 }
@@ -179,7 +181,8 @@ func (m *AppModel) updateConfigMenu(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case goToParamInputMsg:
 		// config 저장 및 다음 상태
 		_ = m.configRepo.Save(m.config)
-		m.paramModel = NewParamModel()
+		log.Printf("DB 접속 정보 저장: %s@%s\n", m.config.Username, m.config.Server)
+		m.paramModel = NewParamModel(m.params.Password)
 		m.state = StateInputParams
 		return m, m.paramModel.Init()
 	}
@@ -201,6 +204,7 @@ func (m *AppModel) updateConfigMenu(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *AppModel) updateInputParams(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg.(type) {
 	case startExecutionMsg:
+		log.Printf("추출 시작 - 프로시저: %s, 파라미터: %v, 출력경로: %s\n", m.params.SPName, m.params.Parameters, m.params.OutputPath)
 		m.execModel = NewExecModel(m.runner, m.bcpBuilder, m.config, m.params)
 		m.state = StateExecuting
 		return m, m.execModel.Init()
@@ -224,6 +228,11 @@ func (m *AppModel) updateExecuting(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case resultMsg:
 		m.success = msg.success
 		m.err = msg.err
+		if m.success {
+			log.Println("BCP 추출 작업 완료: 성공")
+		} else {
+			log.Printf("BCP 추출 작업 완료: 실패 (%v)\n", m.err)
+		}
 		m.state = StateResult
 		return m, nil
 	}
@@ -240,9 +249,18 @@ func (m *AppModel) updateExecuting(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *AppModel) updateResult(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg.(type) {
+	switch msg := msg.(type) {
 	case tea.KeyMsg:
-		return m, tea.Quit
+		switch msg.Type {
+		case tea.KeyEnter:
+			log.Println("--- 반복 실행 선택 (입력 폼으로 복귀) ---")
+			m.paramModel = NewParamModel(m.params.Password)
+			m.state = StateInputParams
+			return m, m.paramModel.Init()
+		case tea.KeyEsc, tea.KeyCtrlC:
+			log.Println("--- BCP FLOW 프로그램 종료 ---")
+			return m, tea.Quit
+		}
 	}
 	return m, nil
 }

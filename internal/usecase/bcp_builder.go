@@ -28,7 +28,7 @@ func (b *bcpBuilder) BuildQueryoutCmd(conn domain.ConnectionInfo, params domain.
 	}
 
 	// EXEC 구문 문자열 생성
-	spCall := fmt.Sprintf(`"EXEC %s.%s%s"`, conn.Database, params.SPName, paramStr)
+	spCall := fmt.Sprintf("EXEC %s.%s%s", conn.Database, params.SPName, paramStr)
 
 	// Command 배열 구성
 	args := []string{

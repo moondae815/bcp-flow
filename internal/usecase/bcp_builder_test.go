@@ -29,7 +29,7 @@ func TestBuildQueryoutCmd(t *testing.T) {
 	// EXEC 쿼리 문자열은 반드시 쌍따옴표(") 등으로 묶이는 것을 기대합니다.
 	// os/exec로 실행할 때는 명령어가 배열로 분리되어 넘어갑니다.
 	expected := []string{
-		`"EXEC MyTestDB.dbo.GetMyData '2026-01-01', 1"`,
+		"EXEC MyTestDB.dbo.GetMyData '2026-01-01', 1",
 		"queryout",
 		`C:\out.csv`,
 		"-c", // 시스템 디폴트 문자 환경 저장 방식을 위한 bcp 옵션
@@ -63,7 +63,7 @@ func TestBuildQueryoutCmd_NoParams(t *testing.T) {
 	args := builder.BuildQueryoutCmd(conn, params)
 
 	// 파라미터가 없으므로 뒤에 공백이 붙지 않아야 함.
-	if args[0] != `"EXEC DB.dbo.RunOnly"` {
-		t.Errorf("expected %s, got %s", `"EXEC DB.dbo.RunOnly"`, args[0])
+	if args[0] != "EXEC DB.dbo.RunOnly" {
+		t.Errorf("expected %s, got %s", "EXEC DB.dbo.RunOnly", args[0])
 	}
 }

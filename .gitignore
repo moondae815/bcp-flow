@@ -26,6 +26,7 @@ go.work.sum
 
 # Local environment/config files containing sensitive or stateful data
 config.json
+*.log
 
 # IDE / Editor folders
 .idea/

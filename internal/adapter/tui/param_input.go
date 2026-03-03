@@ -79,7 +79,7 @@ type ParamModel struct {
 	halves   []string
 }
 
-func NewParamModel() *ParamModel {
+func NewParamModel(initPassword string) *ParamModel {
 	startInput := textinput.New()
 	startInput.Placeholder = "YYYYMMDD"
 	startInput.CharLimit = 8
@@ -92,6 +92,9 @@ func NewParamModel() *ParamModel {
 	passwordInput.Placeholder = "DB 비밀번호 입력"
 	passwordInput.EchoMode = textinput.EchoPassword
 	passwordInput.EchoCharacter = '*'
+	if initPassword != "" {
+		passwordInput.SetValue(initPassword)
+	}
 
 	now := time.Now()
 
@@ -374,9 +377,9 @@ func (m *ParamModel) getParams() domain.BCPParams {
 		fmt.Sprintf("'%s'", endStr),
 	}
 
-	// 파일 경로: %UserProfile%\Downloads\[시작일]~[종료일]([서비스]).txt
+	// 파일 경로: %UserProfile%\Downloads\[시작일]~[종료일] 건별데이터([서비스]).txt
 	homeDir, _ := os.UserHomeDir()
-	fileName := fmt.Sprintf("%s~%s(%s).txt", startStr, endStr, svc)
+	fileName := fmt.Sprintf("%s~%s 건별데이터(%s).txt", startStr, endStr, svc)
 	outPath := filepath.Join(homeDir, "Downloads", fileName)
 
 	return domain.BCPParams{

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+
+	"golang.org/x/text/encoding/korean"
 )
 
 // bcpRunner BCP 프로세스 실행 구현체
@@ -42,8 +44,11 @@ func (r *bcpRunner) RunCommand(args []string) (<-chan string, <-chan CommandResu
 
 	combinedOutput := io.MultiReader(stdoutPipe, stderrPipe)
 
+	// bcp.exe 의 CP949(EUC-KR) 출력을 UTF-8 로 디코딩하여 Go 스트림으로 읽음
+	decoderReader := korean.EUCKR.NewDecoder().Reader(combinedOutput)
+
 	// Start 이후에 Pipe를 읽으면 블로킹되는 문제가 있을 수 있어, Scanner는 Start 전에 준비
-	scanner := bufio.NewScanner(combinedOutput)
+	scanner := bufio.NewScanner(decoderReader)
 
 	if err := cmd.Start(); err != nil {
 		go sendError(logCh, resCh, fmt.Errorf("failed to start command: %v", err))
